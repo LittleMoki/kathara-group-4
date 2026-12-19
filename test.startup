@@ -1,0 +1,4 @@
+# Security Test PC (red team box, VLAN 15): 802.1X (user sectest), static address. Used to TEST the IT/OT boundary.
+source /shared/lib/g4.sh; g4_log
+g4_resolv 10.4.99.53
+g4_bg nac bash /shared/lib/nac-client.sh "ip addr add 10.4.15.50/24 dev eth0; ip route add default via 10.4.15.1"

@@ -1,0 +1,20 @@
+# daloRADIUS DB: MariaDB (FreeRADIUS schema) + daloRADIUS web management UI.
+# eth1 = Kathara "bridged" host-access interface (only for http://localhost:8000 on the host), NOT a routed path.
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.99.21/24 dev eth0
+g4_unbridge_default 10.4.99.1
+# MariaDB listens on the management VLAN only (+ localhost); the host-access interface is firewalled.
+iptables -A INPUT -i eth1 -p tcp --dport 3306 -j DROP
+mkdir -p /run/mysqld && chown mysql:mysql /run/mysqld
+g4_bg mariadb mariadbd-safe --bind-address=0.0.0.0
+for i in $(seq 1 30); do mariadb -e 'select 1' >/dev/null 2>&1 && break; sleep 1; done
+if ! mariadb -e 'use raddb' 2>/dev/null; then
+  mariadb -e "CREATE DATABASE raddb; CREATE USER 'raduser'@'%' IDENTIFIED BY 'radpass'; GRANT ALL ON raddb.* TO 'raduser'@'%'; FLUSH PRIVILEGES;"
+  mariadb raddb < /var/www/daloradius/contrib/db/fr3-mariadb-freeradius.sql
+  mariadb raddb < /var/www/daloradius/contrib/db/mariadb-daloradius.sql
+  mariadb raddb < /root/radius-seed.sql
+fi
+# daloRADIUS web (operators UI on :8000, user portal on :80). Login: administrator / radius
+export MYSQL_HOST=127.0.0.1 MYSQL_DATABASE=raddb MYSQL_USER=raduser MYSQL_PASSWORD=radpass \
+       DEFAULT_FREERADIUS_SERVER=10.4.99.20 DEFAULT_CLIENT_SECRET=testing123
+g4_bg daloradius bash /var/www/daloradius/init.sh

@@ -1,0 +1,11 @@
+# Public Web server (DMZ). Reachable from the Internet via DNAT 198.51.100.2:80/443 on the Edge Router.
+source /shared/lib/g4.sh; g4_log
+ip addr add 172.16.4.10/24 dev eth0
+ip route add default via 172.16.4.1
+g4_resolv 203.0.113.53
+openssl req -x509 -nodes -newkey rsa:2048 -days 365 -subj "/CN=www.group4-manufacturing.com" \
+  -keyout /etc/ssl/private/web.key -out /etc/ssl/certs/web.crt 2>/dev/null
+a2enmod -q ssl; a2ensite -q default-ssl
+sed -i 's#ssl-cert-snakeoil.pem#web.crt#; s#ssl-cert-snakeoil.key#web.key#' /etc/apache2/sites-available/default-ssl.conf
+g4_sshd
+service apache2 start

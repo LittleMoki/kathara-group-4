@@ -1,0 +1,7 @@
+#!/bin/bash
+# kx <device> <command...>  - run a command inside a lab device (fast docker exec, same as "kathara exec").
+DOCKER=${DOCKER:-docker}; command -v $DOCKER >/dev/null 2>&1 || DOCKER=docker.exe
+dev=$1; shift
+cid=$($DOCKER ps --format '{{.Names}}' | grep -E "^kathara_.*_${dev}_[A-Za-z0-9]+$" | head -1)
+[ -z "$cid" ] && { echo "device '$dev' is not running" >&2; exit 2; }
+exec $DOCKER exec -i "$cid" bash -c "$*"

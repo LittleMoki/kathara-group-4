@@ -1,0 +1,4 @@
+# Industrial DMZ OVS: VLAN 200. Everything between IT and OT terminates here.
+source /shared/lib/g4.sh; g4_log
+g4_ovs
+for p in eth0 eth1 eth2 eth3; do g4_access $p 200; done   # IT/IDMZ FW, Jump, Replica, OT FW

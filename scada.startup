@@ -1,0 +1,8 @@
+# SCADA server (VLAN 300): polls PLC A and PLC B over Modbus/TCP every 2 s, dashboard on http://10.40.10.10/
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.40.10.10/24 dev eth0
+ip route add default via 10.40.10.1
+echo '<h2>SCADA starting...</h2>' > /var/www/html/index.html
+service apache2 start
+g4_sshd
+g4_bg scada python3 /shared/apps/poller.py SCADA 2 PLC-A=10.40.31.10 PLC-B=10.40.32.10

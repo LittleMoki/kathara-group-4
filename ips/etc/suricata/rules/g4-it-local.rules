@@ -1,0 +1,8 @@
+# Group 4 - IT IPS local policy (sid 4000000-4099999). ET Open rules run in alert mode, these run in PREVENT mode.
+drop tcp any any -> any any (msg:"G4 IT-IPS Malware test file (EICAR) blocked"; flow:established; content:"EICAR-STANDARD-ANTIVIRUS-TEST-FILE"; classtype:trojan-activity; sid:4000001; rev:1;)
+drop tcp $HOME_NET any -> $EXTERNAL_NET 23 (msg:"G4 IT-IPS Outbound Telnet blocked"; flow:to_server; flags:S; classtype:policy-violation; sid:4000002; rev:1;)
+drop tcp $HOME_NET any -> $EXTERNAL_NET [139,445] (msg:"G4 IT-IPS Outbound SMB blocked"; flow:to_server; flags:S; classtype:policy-violation; sid:4000003; rev:1;)
+drop http $HOME_NET any -> any any (msg:"G4 IT-IPS Attack tool user-agent (sqlmap/nikto/nmap) blocked"; flow:to_server,established; http.user_agent; pcre:"/(sqlmap|nikto|nmap)/i"; classtype:web-application-attack; sid:4000004; rev:1;)
+drop http any any -> any any (msg:"G4 IT-IPS Directory traversal attempt blocked"; flow:to_server,established; http.uri; content:"../"; classtype:web-application-attack; sid:4000005; rev:1;)
+alert icmp $HOME_NET any -> $EXTERNAL_NET any (msg:"G4 IT-IPS ICMP echo to Internet (visibility)"; itype:8; threshold:type limit, track by_src, count 1, seconds 60; classtype:misc-activity; sid:4000010; rev:1;)
+alert dns $HOME_NET any -> any any (msg:"G4 IT-IPS DNS query for example.com (visibility)"; dns.query; content:"example.com"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:misc-activity; sid:4000011; rev:1;)

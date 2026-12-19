@@ -1,0 +1,3 @@
+# Office PC: 802.1X (user alice) -> port opened by NAC -> DHCP lease from 10.4.99.53 via relay on IT Core.
+source /shared/lib/g4.sh; g4_log
+g4_bg nac bash /shared/lib/nac-client.sh "dhclient -v eth0"

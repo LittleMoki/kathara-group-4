@@ -1,0 +1,7 @@
+# Management OVS: VLAN 99 only (RADIUS, daloRADIUS DB, DNS/DHCP, EveBox).
+source /shared/lib/g4.sh; g4_log
+g4_ovs
+g4_trunk  eth0 99
+for p in eth1 eth2 eth3 eth4; do g4_access $p 99; done
+g4_svi mgmt99 99 10.4.99.12/24
+ip route add default via 10.4.99.1

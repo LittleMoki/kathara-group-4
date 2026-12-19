@@ -1,0 +1,37 @@
+# OT Core OVS: L3 core of the OT network. VLAN 300 operations (SCADA, Historian), 310 Cell A, 320 Cell B, 330 Engineering.
+# ACLs implement IEC 62443 zones: cells are isolated from each other, only SCADA/Historian/Engineering talk Modbus.
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.40.255.2/30 dev eth0
+g4_ovs
+g4_access eth1 300      # SCADA
+g4_access eth2 300      # OT Historian
+g4_trunk  eth3 310      # Production Cell A OVS
+g4_trunk  eth4 320      # Production Cell B OVS
+g4_trunk  eth5 330      # Engineering OVS
+g4_svi vlan300 300 10.40.10.1/24
+g4_svi vlan310 310 10.40.31.1/24
+g4_svi vlan320 320 10.40.32.1/24
+g4_svi vlan330 330 10.40.33.1/24
+ip route add default via 10.40.255.1
+g4_forwarding; g4_ulogd; g4_fw_init
+PLCS=10.40.31.10,10.40.32.10
+# Supervisory: SCADA and Historian poll the PLCs (Modbus/TCP 502) and may ping them
+iptables -A FORWARD -s 10.40.10.10,10.40.10.20 -d $PLCS -p tcp --dport 502 -j ACCEPT
+iptables -A FORWARD -s 10.40.10.10 -d 10.40.31.0/24,10.40.32.0/24 -p icmp -j ACCEPT
+# Engineering workstation: program/write PLCs, maintain SCADA + Historian
+iptables -A FORWARD -s 10.40.33.10 -d $PLCS -p tcp --dport 502 -j ACCEPT
+iptables -A FORWARD -s 10.40.33.10 -d 10.40.10.0/24 -p tcp -m multiport --dports 22,80 -j ACCEPT
+iptables -A FORWARD -s 10.40.33.10 -p icmp -j ACCEPT
+# HMIs may view the SCADA web
+iptables -A FORWARD -s 10.40.31.20,10.40.32.20 -d 10.40.10.10 -p tcp --dport 80 -j ACCEPT
+# Northbound (towards OT FW): only the Historian push
+iptables -A FORWARD -o eth0 -s 10.40.10.20 -d 10.4.200.20 -p tcp --dport 8080 -j ACCEPT
+# Southbound from IDMZ: Jump -> Engineer PC SSH, Jump -> SCADA view
+iptables -A FORWARD -i eth0 -s 10.4.200.10 -d 10.40.33.10 -p tcp --dport 22 -j ACCEPT
+iptables -A FORWARD -i eth0 -s 10.4.200.10 -d 10.40.10.10 -p tcp --dport 80 -j ACCEPT
+g4_drop FORWARD "G4-OTCORE CELL-A<->CELL-B " -s 10.40.31.0/24 -d 10.40.32.0/24
+g4_drop FORWARD "G4-OTCORE CELL-A<->CELL-B " -s 10.40.32.0/24 -d 10.40.31.0/24
+g4_drop FORWARD "G4-OTCORE DROP "
+iptables -A INPUT -p icmp -j ACCEPT
+iptables -A INPUT -s 10.40.33.10 -p tcp --dport 22 -j ACCEPT
+g4_drop INPUT "G4-OTCORE INPUT DROP "

@@ -1,0 +1,4 @@
+# Generated when the lab runs
+/shared/logs/
+/shared/lib/radius-ca.pem
+__pycache__/

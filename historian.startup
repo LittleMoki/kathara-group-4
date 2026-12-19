@@ -1,0 +1,7 @@
+# OT Historian (VLAN 300): stores PLC samples and pushes them OUT to the Historian Replica in the IDMZ.
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.40.10.20/24 dev eth0
+ip route add default via 10.40.10.1
+mkdir -p /var/lib/historian
+g4_sshd
+g4_bg historian python3 /shared/apps/historian.py

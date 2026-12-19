@@ -1,0 +1,15 @@
+# Group 4 - OT IPS local policy (sid 4100000-4199999). Everything here is enforced inline (IEC 62443 conduit IDMZ <-> OT).
+# Industrial protocols must NEVER cross the IDMZ <-> OT boundary - all control traffic stays inside OT.
+drop tcp any any -> any 502 (msg:"G4 OT-IPS Modbus/TCP across IDMZ-OT boundary blocked"; flow:to_server; flags:S; classtype:attempted-admin; sid:4100001; rev:1;)
+drop tcp any any -> any 20000 (msg:"G4 OT-IPS DNP3 across IDMZ-OT boundary blocked"; flow:to_server; flags:S; classtype:attempted-admin; sid:4100002; rev:1;)
+drop tcp any any -> any 102 (msg:"G4 OT-IPS Siemens S7comm across IDMZ-OT boundary blocked"; flow:to_server; flags:S; classtype:attempted-admin; sid:4100003; rev:1;)
+drop tcp any any -> any 44818 (msg:"G4 OT-IPS EtherNet/IP across IDMZ-OT boundary blocked"; flow:to_server; flags:S; classtype:attempted-admin; sid:4100004; rev:1;)
+# Remote engineering: the only allowed interactive session is Jump Server -> Engineer PC (audited)
+alert tcp 10.4.200.10 any -> 10.40.33.10 22 (msg:"G4 OT-IPS Remote engineering session Jump -> Engineer PC (audit)"; flow:to_server; flags:S; classtype:policy-violation; sid:4100010; rev:1;)
+drop tcp ![10.4.200.10] any -> $HOME_NET 22 (msg:"G4 OT-IPS SSH into OT from a host other than the Jump Server"; flow:to_server; flags:S; classtype:attempted-admin; sid:4100011; rev:1;)
+# Historian replication: only "POST /api/ingest" from the OT historian to the replica is legitimate
+alert http 10.40.10.20 any -> 10.4.200.20 8080 (msg:"G4 OT-IPS Historian replication batch OT -> IDMZ (audit)"; flow:to_server,established; http.method; content:"POST"; http.uri; content:"/api/ingest"; threshold:type limit, track by_src, count 1, seconds 300; classtype:misc-activity; sid:4100020; rev:1;)
+drop http $HOME_NET any -> $EXTERNAL_NET any (msg:"G4 OT-IPS Unexpected HTTP request leaving OT (not the replication API)"; flow:to_server,established; http.uri; content:!"/api/ingest"; classtype:policy-violation; sid:4100021; rev:1;)
+drop http $HOME_NET any -> $EXTERNAL_NET any (msg:"G4 OT-IPS Non-POST replication request blocked"; flow:to_server,established; http.method; content:!"POST"; classtype:policy-violation; sid:4100022; rev:1;)
+# Anything trying to reach the Internet from OT
+drop ip $HOME_NET any -> ![10.4.200.0/24,10.40.0.0/16] any (msg:"G4 OT-IPS OT host trying to reach outside the IDMZ"; classtype:policy-violation; sid:4100030; rev:1;)

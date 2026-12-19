@@ -1,0 +1,8 @@
+# IT Suricata IPS: transparent bump-in-the-wire between eth0 and eth1 (no IP address, invisible to traceroute).
+# Fail-closed: nothing is forwarded until Suricata has loaded its rules.
+source /shared/lib/g4.sh; g4_log
+for i in eth0 eth1; do ip link set $i up; ip link set $i promisc on; done
+g4_nooffload eth0 eth1
+mkdir -p /shared/logs/it-ips; touch /shared/logs/it-ips/eve.json /shared/logs/it-ips/fast.log
+ln -sf /var/lib/suricata/rules/suricata.rules /etc/suricata/rules/et-open.rules   # ET Open, ~69k rules (alert mode)
+g4_bg suricata suricata -c /etc/suricata/g4.yaml --af-packet -k none --pidfile /var/run/suricata.pid

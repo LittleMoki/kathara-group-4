@@ -1,0 +1,5 @@
+# PLC A simulator: Modbus/TCP server on 10.40.31.10:502 (production line A).
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.40.31.10/24 dev eth0
+ip route add default via 10.40.31.1
+g4_bg plc python3 /shared/apps/plc_sim.py PLC-A

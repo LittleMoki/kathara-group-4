@@ -1,0 +1,93 @@
+%YAML 1.1
+---
+# Group 4 - Suricata 7 inline IPS (IT perimeter). AF_PACKET IPS mode: eth0 <-> eth1 bump-in-the-wire, no IP address.
+vars:
+  address-groups:
+    HOME_NET: "[10.4.0.0/16,172.16.4.0/24]"
+    EXTERNAL_NET: "!$HOME_NET"
+    HTTP_SERVERS: "$HOME_NET"
+    SMTP_SERVERS: "$HOME_NET"
+    SQL_SERVERS: "$HOME_NET"
+    DNS_SERVERS: "$HOME_NET"
+    TELNET_SERVERS: "$HOME_NET"
+    AIM_SERVERS: "$EXTERNAL_NET"
+    DC_SERVERS: "$HOME_NET"
+    DNP3_SERVER: "$HOME_NET"
+    DNP3_CLIENT: "$HOME_NET"
+    MODBUS_CLIENT: "$HOME_NET"
+    MODBUS_SERVER: "$HOME_NET"
+    ENIP_CLIENT: "$HOME_NET"
+    ENIP_SERVER: "$HOME_NET"
+  port-groups:
+    HTTP_PORTS: "80"
+    SHELLCODE_PORTS: "!80"
+    ORACLE_PORTS: 1521
+    SSH_PORTS: 22
+    DNP3_PORTS: 20000
+    MODBUS_PORTS: 502
+    FILE_DATA_PORTS: "[$HTTP_PORTS,110,143]"
+    FTP_PORTS: 21
+    GENEVE_PORTS: 6081
+    VXLAN_PORTS: 4789
+    TEREDO_PORTS: 3544
+default-log-dir: /shared/logs/it-ips
+default-rule-path: /etc/suricata/rules
+rule-files:
+  - et-open.rules
+  - g4-it-local.rules
+classification-file: /var/lib/suricata/rules/classification.config
+reference-config-file: /etc/suricata/reference.config
+outputs:
+  - fast:
+      enabled: yes
+      filename: fast.log
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      types:
+        - alert:
+            payload-printable: yes
+            http-body-printable: yes
+        - drop:
+            alerts: yes
+        - anomaly
+        - http
+        - dns
+        - tls
+        - ssh
+logging:
+  default-log-level: notice
+  outputs:
+    - console:
+        enabled: yes
+af-packet:
+  - interface: eth0
+    copy-mode: ips
+    threads: 2
+    copy-iface: eth1
+    cluster-id: 98
+    cluster-type: cluster_flow
+    defrag: no
+    use-mmap: yes
+  - interface: eth1
+    copy-mode: ips
+    threads: 2
+    copy-iface: eth0
+    cluster-id: 97
+    cluster-type: cluster_flow
+    defrag: no
+    use-mmap: yes
+app-layer:
+  protocols:
+    http: {enabled: yes}
+    tls: {enabled: yes, detection-ports: {dp: 443}}
+    dns: {tcp: {enabled: yes, detection-ports: {dp: 53}}, udp: {enabled: yes, detection-ports: {dp: 53}}}
+    ssh: {enabled: yes}
+    modbus: {enabled: yes, detection-ports: {dp: 502}, stream-depth: 0}
+    dnp3: {enabled: yes, detection-ports: {dp: 20000}}
+    enip: {enabled: yes, detection-ports: {dp: 44818, sp: 44818}}
+stream:
+  inline: auto
+  checksum-validation: no
+host-mode: auto

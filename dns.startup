@@ -1,0 +1,5 @@
+# DNS / DHCP server (dnsmasq): internal zone g4.lab, forwards Internet names to the public resolver; DHCP for VLAN 10/15.
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.99.53/24 dev eth0
+ip route add default via 10.4.99.1
+dnsmasq -C /etc/g4-dnsmasq.conf

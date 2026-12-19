@@ -1,0 +1,8 @@
+# Jump Server (SSH bastion, IDMZ). Office users (alice) log in here; ONLY this host may open a session to the Engineer PC in OT.
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.200.10/24 dev eth0
+ip route add default via 10.4.200.1          # IT side
+ip route add 10.40.0.0/16 via 10.4.200.2     # OT side (OT FW)
+g4_resolv 10.4.99.53
+g4_user alice 'Jump#2026'          # same identity as the 802.1X user
+g4_sshd

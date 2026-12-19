@@ -1,0 +1,5 @@
+# HMI A: operator panel of cell A, polls PLC A every 2 s (same VLAN, layer 2 only). Log: /var/log/hmi.log
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.40.31.20/24 dev eth0
+ip route add default via 10.40.31.1
+g4_bg hmi python3 /shared/apps/poller.py HMI-A 2 PLC-A=10.40.31.10

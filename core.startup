@@ -1,0 +1,50 @@
+# IT Core OVS: L3 core switch. OVS does VLAN switching, SVIs (OVS internal ports) route between IT VLANs.
+# Routed uplinks: eth0 -> (IT IPS) -> IT Firewall (north), eth4 -> IT/IDMZ Firewall (east, towards IDMZ/OT).
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.255.6/30 dev eth0
+ip addr add 10.4.255.9/30 dev eth4
+g4_ovs
+g4_trunk  eth1 10,15,99     # Office OVS
+g4_access eth2 20           # ERP server
+g4_trunk  eth3 99           # Management OVS
+g4_svi vlan10 10 10.4.10.1/24   # Office users
+g4_svi vlan15 15 10.4.15.1/24   # Security test
+g4_svi vlan20 20 10.4.20.1/24   # IT servers
+g4_svi vlan99 99 10.4.99.1/24   # Management
+ip route add default via 10.4.255.5          # Internet + Public DMZ via IT Firewall (through the IPS)
+ip route add 10.4.200.0/24 via 10.4.255.10   # Industrial DMZ via IT/IDMZ Firewall
+ip route add 10.40.0.0/16  via 10.4.255.10   # OT is only "reachable" through the IT/IDMZ FW, which blocks it
+g4_forwarding; g4_ulogd; g4_fw_init
+# DHCP relay for the user VLANs -> DNS/DHCP server in the management VLAN
+g4_bg dhcrelay dhcrelay -d -4 -id vlan10 -id vlan15 -iu vlan99 10.4.99.53
+# ---------- inter-VLAN ACLs (FORWARD)
+NORTH=eth0; EAST=eth4
+# Office users (VLAN 10)
+iptables -A FORWARD -i vlan10 -o $NORTH -j ACCEPT                                  # Internet / DMZ (IT FW decides)
+iptables -A FORWARD -i vlan10 -o $EAST  -j ACCEPT                                  # IDMZ (IT/IDMZ FW decides)
+iptables -A FORWARD -i vlan10 -o vlan20 -d 10.4.20.10 -p tcp -m multiport --dports 80,443 -j ACCEPT
+iptables -A FORWARD -i vlan10 -o vlan20 -d 10.4.20.10 -p icmp -j ACCEPT
+iptables -A FORWARD -i vlan10 -o vlan99 -d 10.4.99.53 -p udp --dport 53 -j ACCEPT
+iptables -A FORWARD -i vlan10 -o vlan99 -d 10.4.99.53 -p tcp --dport 53 -j ACCEPT
+# Security test PC (VLAN 15): may probe the boundaries (north/east) but not the internal servers
+iptables -A FORWARD -i vlan15 -o $NORTH -j ACCEPT
+iptables -A FORWARD -i vlan15 -o $EAST  -j ACCEPT
+iptables -A FORWARD -i vlan15 -o vlan99 -d 10.4.99.53 -p udp --dport 53 -j ACCEPT
+# IT servers (VLAN 20)
+iptables -A FORWARD -i vlan20 -o $NORTH -p tcp -m multiport --dports 80,443 -j ACCEPT
+iptables -A FORWARD -i vlan20 -o $EAST -d 10.4.200.20 -p tcp --dport 8080 -j ACCEPT  # ERP -> Historian Replica
+iptables -A FORWARD -i vlan20 -o vlan99 -d 10.4.99.53 -p udp --dport 53 -j ACCEPT
+# Management (VLAN 99): administrators may reach everything in IT
+iptables -A FORWARD -i vlan99 -j ACCEPT
+# IDMZ -> IT: only DNS to the internal resolver
+iptables -A FORWARD -i $EAST -o vlan99 -d 10.4.99.53 -p udp --dport 53 -j ACCEPT
+g4_drop FORWARD "G4-CORE OFFICE->MGMT " -i vlan10 -o vlan99
+g4_drop FORWARD "G4-CORE SECTEST->INT " -i vlan15
+g4_drop FORWARD "G4-CORE NORTH->IN "    -i $NORTH
+g4_drop FORWARD "G4-CORE IDMZ->IT "     -i $EAST
+g4_drop FORWARD "G4-CORE DROP "
+# ---------- the switch itself
+iptables -A INPUT -p icmp -j ACCEPT
+iptables -A INPUT -p udp -m multiport --dports 67,68 -j ACCEPT      # DHCP relay
+iptables -A INPUT -i vlan99 -p tcp --dport 22 -j ACCEPT
+g4_drop INPUT "G4-CORE INPUT DROP "

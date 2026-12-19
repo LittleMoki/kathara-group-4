@@ -1,0 +1,33 @@
+# FreeRADIUS SQL module -> MariaDB on the daloRADIUS DB server (users, groups, accounting, post-auth log)
+sql {
+    dialect = "mysql"
+    driver = "rlm_sql_${dialect}"
+    server = "10.4.99.21"
+    port = 3306
+    login = "raduser"
+    password = "radpass"
+    radius_db = "raddb"
+    acct_table1 = "radacct"
+    acct_table2 = "radacct"
+    postauth_table = "radpostauth"
+    authcheck_table = "radcheck"
+    groupcheck_table = "radgroupcheck"
+    authreply_table = "radreply"
+    groupreply_table = "radgroupreply"
+    usergroup_table = "radusergroup"
+    delete_stale_sessions = yes
+    read_clients = no
+    client_table = "nas"
+    group_attribute = "SQL-Group"
+    pool {
+        start = 0
+        min = 0
+        max = 10
+        spare = 3
+        uses = 0
+        retry_delay = 5
+        lifetime = 0
+        idle_timeout = 60
+    }
+    $INCLUDE ${modconfdir}/${.:name}/main/${dialect}/queries.conf
+}

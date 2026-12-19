@@ -1,0 +1,33 @@
+# IT Firewall: perimeter between Internet, Public DMZ and the IT network. Default deny.
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.255.2/30 dev eth0     # to Edge
+ip addr add 172.16.4.1/24 dev eth1     # Public DMZ (VLAN 50)
+ip addr add 10.4.255.5/30 dev eth2     # inside, through the IT Suricata IPS to IT Core
+ip route add default via 10.4.255.1
+ip route add 10.4.0.0/16 via 10.4.255.6
+g4_forwarding; g4_ulogd; g4_fw_init
+OUT=eth0; DMZ=eth1; IN=eth2
+# Internet -> Public DMZ: only the published web server
+iptables -A FORWARD -i $OUT -o $DMZ -d 172.16.4.10 -p tcp -m multiport --dports 80,443 -j ACCEPT
+# IT -> Internet: web + ping; DNS only from the internal resolver
+iptables -A FORWARD -i $IN -o $OUT -s 10.4.0.0/16 -p tcp -m multiport --dports 80,443 -j ACCEPT
+iptables -A FORWARD -i $IN -o $OUT -s 10.4.0.0/16 -p icmp --icmp-type echo-request -j ACCEPT
+iptables -A FORWARD -i $IN -o $OUT -s 10.4.99.53 -p udp --dport 53 -j ACCEPT
+iptables -A FORWARD -i $IN -o $OUT -s 10.4.99.53 -p tcp --dport 53 -j ACCEPT
+# Management VLAN -> Edge Router administration
+iptables -A FORWARD -i $IN -o $OUT -s 10.4.99.0/24 -d 10.4.255.1 -p tcp --dport 22 -j ACCEPT
+# IT -> Public DMZ: users browse the public site, admins manage it
+iptables -A FORWARD -i $IN -o $DMZ -s 10.4.10.0/24 -d 172.16.4.10 -p tcp -m multiport --dports 80,443 -j ACCEPT
+iptables -A FORWARD -i $IN -o $DMZ -s 10.4.99.0/24 -d 172.16.4.0/24 -p tcp --dport 22 -j ACCEPT
+iptables -A FORWARD -i $IN -o $DMZ -s 10.4.99.0/24 -d 172.16.4.0/24 -p icmp -j ACCEPT
+# Public DMZ -> Internet: updates + DNS only. DMZ may NEVER open connections into IT.
+iptables -A FORWARD -i $DMZ -o $OUT -s 172.16.4.10 -p tcp -m multiport --dports 80,443 -j ACCEPT
+iptables -A FORWARD -i $DMZ -o $OUT -s 172.16.4.10 -p udp --dport 53 -j ACCEPT
+g4_drop FORWARD "G4-ITFW-PERIM DMZ->IT " -i $DMZ -o $IN
+g4_drop FORWARD "G4-ITFW-PERIM INET->IT " -i $OUT -o $IN
+g4_drop FORWARD "G4-ITFW-PERIM DROP "
+# Firewall itself: ping from inside, SSH from management only
+iptables -A INPUT -i $IN -p icmp -j ACCEPT
+iptables -A INPUT -i $IN -s 10.4.99.0/24 -p tcp --dport 22 -j ACCEPT
+g4_drop INPUT "G4-ITFW-PERIM INPUT DROP "
+g4_sshd     # management access (allowed only by the INPUT rules above)

@@ -1,0 +1,9 @@
+# EveBox: web console for the alerts of BOTH Suricata sensors (http://localhost:5636 on the host).
+# Sensors write EVE JSON to /shared/logs/* = out-of-band management channel (the inline sensors have no IP address).
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.99.60/24 dev eth0
+g4_unbridge_default 10.4.99.1
+mkdir -p /shared/logs/it-ips /shared/logs/ot-ips /var/lib/evebox
+touch /shared/logs/it-ips/eve.json /shared/logs/ot-ips/eve.json
+g4_bg evebox evebox server --host 0.0.0.0 --port 5636 --sqlite --no-auth --no-tls -D /var/lib/evebox \
+      /shared/logs/it-ips/eve.json /shared/logs/ot-ips/eve.json

@@ -1,0 +1,6 @@
+# Engineer PC (VLAN 330): PLC programming/maintenance. Reachable from outside OT ONLY via the Jump Server (SSH).
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.40.33.10/24 dev eth0
+ip route add default via 10.40.33.1
+g4_user engineer 'Eng#2026'
+g4_sshd

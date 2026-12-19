@@ -1,0 +1,17 @@
+# Internet / ISP. Simulates the public Internet: knows only public addresses, has NO route to 10.x/172.16.x.
+source /shared/lib/g4.sh; g4_log
+ip addr add 198.51.100.1/30 dev eth0          # ISP side of the single Internet uplink
+ip link add dummy0 type dummy; ip link set dummy0 up
+ip addr add 203.0.113.10/32 dev dummy0        # www.example.com (public web, EICAR test file)
+ip addr add 203.0.113.53/32 dev dummy0        # public DNS resolver
+g4_forwarding
+# EICAR antivirus test file, assembled at runtime (Windows Defender would delete it from the lab folder)
+P1='X5O!P%@AP[4\PZX54(P^)7CC)7}$'; P2='EICAR-STANDARD-ANTIVIRUS'; P3='-TEST-FILE!$H+H*'
+printf '%s%s%s' "$P1" "$P2" "$P3" > /var/www/html/eicar.com
+service apache2 start
+dnsmasq -C /etc/g4-internet-dns.conf
+# fake Telnet / SMB services on the Internet, so that "blocked" really means blocked by policy
+for port in 23 445; do
+  g4_bg listener-$port python3 -c "import socket;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(('0.0.0.0',$port));s.listen(16)
+while True: c,a=s.accept(); c.sendall(b'banner\\r\\n'); c.close()"
+done

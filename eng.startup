@@ -1,0 +1,5 @@
+# Engineering OVS: VLAN 330 for the engineering workstation.
+source /shared/lib/g4.sh; g4_log
+g4_ovs
+g4_trunk  eth0 330
+g4_access eth1 330

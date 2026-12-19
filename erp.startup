@@ -1,0 +1,9 @@
+# ERP server (IT servers VLAN 20). Intranet web for office users; pulls production KPIs from the Historian Replica (IDMZ).
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.20.10/24 dev eth0
+ip route add default via 10.4.20.1
+g4_resolv 10.4.99.53
+echo '<h2>Group 4 ERP - waiting for data from the Historian Replica...</h2>' > /var/www/html/index.html
+service apache2 start
+g4_sshd
+g4_bg erp-sync bash /shared/apps/erp_sync.sh

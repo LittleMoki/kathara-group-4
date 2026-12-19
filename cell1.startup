@@ -1,0 +1,6 @@
+# Production Cell A OVS: one VLAN (310) for PLC A and HMI A. Uplink trunk to OT Core.
+source /shared/lib/g4.sh; g4_log
+g4_ovs
+g4_trunk  eth0 310
+g4_access eth1 310    # PLC A
+g4_access eth2 310    # HMI A

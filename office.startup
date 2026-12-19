@@ -1,0 +1,26 @@
+# Office OVS: access switch with 802.1X port-based NAC (IEEE 802.1X authenticator = hostapd, wired driver).
+#  eth0 uplink trunk to IT Core (VLAN 10,15,99) | eth1 Office PC (VLAN 10) | eth2 Security Test PC (VLAN 15)
+# Until a port is authorized, OpenFlow rules only let EAPOL (0x888e) through, towards a per-port hostapd instance.
+source /shared/lib/g4.sh; g4_log
+g4_ovs
+g4_trunk  eth0 10,15,99
+g4_access eth1 10
+g4_access eth2 15
+g4_svi mgmt99 99 10.4.99.11/24            # switch management IP = RADIUS NAS address
+ip route add default via 10.4.99.1
+# per-port authenticator interfaces (isolated unused VLANs)
+ovs-vsctl add-port br0 nac1 tag=4091 -- set interface nac1 type=internal; ip link set nac1 up
+ovs-vsctl add-port br0 nac2 tag=4092 -- set interface nac2 type=internal; ip link set nac2 up
+OF="ovs-ofctl add-flow br0"
+$OF "priority=200,in_port=eth1,dl_type=0x888e,actions=output:nac1"
+$OF "priority=200,in_port=nac1,actions=output:eth1"
+$OF "priority=200,in_port=eth2,dl_type=0x888e,actions=output:nac2"
+$OF "priority=200,in_port=nac2,actions=output:eth2"
+$OF "priority=100,in_port=eth1,actions=drop"      # port 1 unauthorized
+$OF "priority=100,in_port=eth2,actions=drop"      # port 2 unauthorized
+# priority 150 "in_port=ethX,dl_src=<MAC>,actions=NORMAL" is added by nac-action.sh after RADIUS Access-Accept
+chmod +x /usr/local/sbin/nac-action.sh
+hostapd -B -P /var/run/hostapd.pid -f /var/log/hostapd.log /etc/hostapd/nac1.conf /etc/hostapd/nac2.conf
+sleep 1
+for i in nac1 nac2; do hostapd_cli -B -i $i -p /var/run/hostapd -a /usr/local/sbin/nac-action.sh; done
+echo "$(date) NAC ready: ports eth1, eth2 unauthorized" >> /var/log/nac.log

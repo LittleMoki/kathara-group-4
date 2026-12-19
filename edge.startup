@@ -1,0 +1,27 @@
+# Edge Router: the single Internet uplink. NAT (SNAT for inside, DNAT for the public web), anti-spoofing.
+source /shared/lib/g4.sh; g4_log
+ip addr add 198.51.100.2/30 dev eth0      # public IP of the enterprise
+ip addr add 10.4.255.1/30 dev eth1        # transit to IT Firewall
+ip route add default via 198.51.100.1
+ip route add 10.4.0.0/16 via 10.4.255.2
+ip route add 172.16.4.0/24 via 10.4.255.2
+g4_forwarding; g4_ulogd; g4_fw_init
+# --- NAT
+iptables -t nat -A PREROUTING  -i eth0 -d 198.51.100.2 -p tcp -m multiport --dports 80,443 -j DNAT --to-destination 172.16.4.10
+iptables -t nat -A POSTROUTING -o eth0 -s 10.4.0.0/16   -j SNAT --to-source 198.51.100.2
+iptables -t nat -A POSTROUTING -o eth0 -s 172.16.4.0/24 -j SNAT --to-source 198.51.100.2
+# --- anti-spoofing: private/bogon sources must never arrive from the Internet
+for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 0.0.0.0/8 169.254.0.0/16; do
+  g4_drop FORWARD "G4-EDGE SPOOF " -i eth0 -s $net
+  g4_drop INPUT   "G4-EDGE SPOOF " -i eth0 -s $net
+done
+# --- FORWARD
+iptables -A FORWARD -i eth0 -o eth1 -d 172.16.4.10 -p tcp -m multiport --dports 80,443 -j ACCEPT   # published web
+iptables -A FORWARD -i eth1 -o eth0 -s 10.4.0.0/16   -j ACCEPT    # outbound (filtered in detail by IT FW)
+iptables -A FORWARD -i eth1 -o eth0 -s 172.16.4.0/24 -j ACCEPT
+g4_drop FORWARD "G4-EDGE DROP " 
+# --- INPUT (router itself)
+iptables -A INPUT -p icmp --icmp-type echo-request -m limit --limit 5/s -j ACCEPT
+iptables -A INPUT -i eth1 -s 10.4.99.0/24 -p tcp --dport 22 -j ACCEPT
+g4_drop INPUT "G4-EDGE INPUT DROP "
+g4_sshd     # management access (allowed only by the INPUT rules above)

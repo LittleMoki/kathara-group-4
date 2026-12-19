@@ -1,0 +1,13 @@
+# FreeRADIUS 3: authenticates 802.1X (EAP-PEAP/MSCHAPv2) for the Office OVS. Users live in MariaDB (daloRADIUS DB).
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.99.20/24 dev eth0
+ip route add default via 10.4.99.1
+g4_resolv 10.4.99.53
+cd /etc/freeradius/3.0
+ln -sf ../mods-available/sql mods-enabled/sql
+sed -i 's/^\(\s*default_eap_type = \)md5/\1peap/' mods-available/eap        # outer EAP method PEAP
+chown -R freerad:freerad /etc/freeradius/3.0
+cp certs/ca.pem /shared/lib/radius-ca.pem 2>/dev/null
+# wait for the database, then run FreeRADIUS in debug mode (full transcript of every request in the log)
+g4_bg radius-wait bash -c 'for i in $(seq 1 60); do nc -z -w2 10.4.99.21 3306 && break; sleep 3; done; \
+  freeradius -X > /var/log/freeradius/radius-debug.log 2>&1'

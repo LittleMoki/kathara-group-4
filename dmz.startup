@@ -1,0 +1,5 @@
+# Public DMZ OVS: single isolated VLAN 50 for Internet-facing servers.
+source /shared/lib/g4.sh; g4_log
+g4_ovs
+g4_access eth0 50     # to IT Firewall
+g4_access eth1 50     # Public Web

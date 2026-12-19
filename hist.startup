@@ -1,0 +1,7 @@
+# Historian Replica (IDMZ): receives samples pushed by the OT Historian, serves them read-only to the ERP.
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.200.20/24 dev eth0
+ip route add default via 10.4.200.1
+ip route add 10.40.0.0/16 via 10.4.200.2
+mkdir -p /var/lib/replica
+g4_bg replica python3 /shared/apps/replica.py

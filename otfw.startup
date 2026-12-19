@@ -1,0 +1,24 @@
+# OT Firewall: the Industrial DMZ <-> OT conduit. Default deny, no default route (OT has no path to IT/Internet).
+source /shared/lib/g4.sh; g4_log
+ip addr add 10.4.200.2/24 dev eth0      # IDMZ
+ip addr add 10.40.255.1/30 dev eth1     # through the OT Suricata IPS to OT Core
+ip route add 10.40.0.0/16 via 10.40.255.2
+g4_forwarding; g4_ulogd; g4_fw_init
+IDMZ=eth0; OT=eth1
+iptables -A FORWARD -i $OT -o $IDMZ -s 10.40.10.20 -d 10.4.200.20 -p tcp --dport 8080 -j ACCEPT  # Historian push -> Replica
+iptables -A FORWARD -i $IDMZ -o $OT -s 10.4.200.10 -d 10.40.33.10 -p tcp --dport 22 -j ACCEPT  # Jump -> Engineer PC
+iptables -A FORWARD -i $IDMZ -o $OT -s 10.4.200.10 -d 10.40.10.10 -p tcp --dport 80 -j ACCEPT  # Jump -> SCADA view (read-only)
+for r in 10.4.0.0-10.4.199.255 10.4.201.0-10.4.255.255; do   # every IT address except the IDMZ itself
+  g4_drop FORWARD "G4-OTFW IT->OT BLOCKED " -i $IDMZ -m iprange --src-range $r
+done
+g4_drop FORWARD "G4-OTFW IDMZ->OT BLOCKED " -i $IDMZ
+g4_drop FORWARD "G4-OTFW OT->OUT BLOCKED " -i $OT
+g4_drop FORWARD "G4-OTFW DROP "
+iptables -A INPUT -s 10.40.0.0/16 -p icmp -j ACCEPT
+iptables -A INPUT -s 10.4.200.10 -p icmp -j ACCEPT
+iptables -A INPUT -s 10.4.200.10 -p tcp --dport 22 -j ACCEPT
+for r in 10.4.0.0-10.4.199.255 10.4.201.0-10.4.255.255; do
+  g4_drop INPUT "G4-OTFW IT->OTFW BLOCKED " -m iprange --src-range $r
+done
+g4_drop INPUT "G4-OTFW INPUT DROP "
+g4_sshd     # management access (allowed only by the INPUT rules above)
